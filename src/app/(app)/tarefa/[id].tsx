@@ -1,8 +1,18 @@
 import { apiJson } from "@/lib/api";
-import type { Tarefa } from "@/types/api";
+import type { TarefaResponse } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+
+function formatDate(date: string) {
+  return new Date(date).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -18,7 +28,10 @@ export default function TarefaDetailScreen() {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["tarefa", id],
-    queryFn: () => apiJson<Tarefa>(`/tarefas/${id}`),
+    queryFn: async () => {
+      const response = await apiJson<TarefaResponse>(`/tarefas/${id}`);
+      return response.tarefa;
+    },
     enabled: !!id,
   });
 
@@ -29,7 +42,7 @@ export default function TarefaDetailScreen() {
       <Stack.Screen
         options={{
           headerShown: true,
-          title: data?.titulo ?? "Tarefa de laboratório",
+          title: data?.titulo ?? "Detalhe da tarefa",
           headerStyle: { backgroundColor: "#020617" },
           headerTintColor: "#f8fafc",
           headerShadowVisible: false,
@@ -43,32 +56,19 @@ export default function TarefaDetailScreen() {
         ) : error ? (
           <Text className="text-red-400">{err.message}</Text>
         ) : data ? (
-          <View>
+          <View className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5">
             <Text className="mb-4 text-xl font-bold text-slate-50">
               {data.titulo}
             </Text>
-            {data.descricao ? (
-              <Text className="mb-6 text-base leading-6 text-slate-300">
-                {data.descricao}
-              </Text>
+            <Text className="mb-6 text-base leading-6 text-slate-300">
+              {data.descricao?.trim() || "Sem descricao informada."}
+            </Text>
+            <Row label="Entrega" value={formatDate(data.data_entrega)} />
+            {data.created_at ? (
+              <Row label="Criada em" value={formatDate(data.created_at)} />
             ) : null}
-            <Row label="Status" value={data.status} />
-            <Row label="Prioridade" value={data.prioridade} />
-            {data.prazo_fatal ? (
-              <Row
-                label="Prazo fatal"
-                value={new Date(data.prazo_fatal).toLocaleString()}
-              />
-            ) : null}
-            {data.processo?.numero || data.processo?.titulo ? (
-              <Row
-                label="Processo"
-                value={
-                  [data.processo?.numero, data.processo?.titulo]
-                    .filter(Boolean)
-                    .join(" — ") || "—"
-                }
-              />
+            {data.updated_at ? (
+              <Row label="Atualizada em" value={formatDate(data.updated_at)} />
             ) : null}
           </View>
         ) : null}

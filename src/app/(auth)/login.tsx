@@ -1,4 +1,5 @@
 import { useAuth } from "@/context/auth";
+import { API_BASE_URL } from "@/lib/config";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -8,7 +9,6 @@ import {
   Pressable,
   Text,
   TextInput,
-  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -21,7 +21,9 @@ export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (user) router.replace("/home");
+    if (user) {
+      router.replace("/home");
+    }
   }, [user, router]);
 
   async function onSubmit() {
@@ -30,11 +32,12 @@ export default function LoginScreen() {
       setError("Informe e-mail e senha.");
       return;
     }
+
     setSubmitting(true);
     try {
       await signIn(email, password);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível entrar.");
+      setError(e instanceof Error ? e.message : "Nao foi possivel entrar.");
     } finally {
       setSubmitting(false);
     }
@@ -48,7 +51,11 @@ export default function LoginScreen() {
       >
         <Text className="mb-2 text-3xl font-bold text-slate-50">Judify</Text>
         <Text className="mb-8 text-base text-slate-400">
-          Entre com sua conta do escritório.
+          Entre com sua conta do escritorio.
+        </Text>
+        <Text className="mb-6 text-xs leading-5 text-slate-500">
+          API configurada em {API_BASE_URL}. No Expo Go em celular, troque
+          `localhost` pelo IP da maquina no arquivo `.env`.
         </Text>
 
         <Text className="mb-1 text-sm font-medium text-slate-300">E-mail</Text>
@@ -67,7 +74,7 @@ export default function LoginScreen() {
         <Text className="mb-1 text-sm font-medium text-slate-300">Senha</Text>
         <TextInput
           className="mb-6 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-slate-100"
-          placeholder="••••••••"
+          placeholder="********"
           placeholderTextColor="#64748b"
           secureTextEntry
           value={password}
@@ -88,9 +95,7 @@ export default function LoginScreen() {
           {submitting ? (
             <ActivityIndicator color="#0f172a" />
           ) : (
-            <Text className="text-base font-semibold text-slate-950">
-              Entrar
-            </Text>
+            <Text className="text-base font-semibold text-slate-950">Entrar</Text>
           )}
         </Pressable>
       </KeyboardAvoidingView>

@@ -37,6 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       return;
     }
+
     try {
       const me = await apiJson<UserPublic>("/users/me");
       setUser(me);
@@ -47,9 +48,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+
     (async () => {
       const access = await getAccessToken();
       const refresh = await getRefreshToken();
+
       if (!access || !refresh) {
         if (!cancelled) {
           setUser(null);
@@ -57,15 +60,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         return;
       }
+
       try {
         const me = await apiJson<UserPublic>("/users/me");
-        if (!cancelled) setUser(me);
+        if (!cancelled) {
+          setUser(me);
+        }
       } catch {
-        if (!cancelled) setUser(null);
+        if (!cancelled) {
+          setUser(null);
+        }
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     })();
+
     return () => {
       cancelled = true;
     };
@@ -88,10 +99,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (!res.ok) {
-      let detail = "Credenciais inválidas.";
+      let detail = "Credenciais invalidas.";
       try {
         const body = await res.json();
-        if (typeof body.detail === "string") detail = body.detail;
+        if (typeof body.detail === "string") {
+          detail = body.detail;
+        } else if (typeof body.message === "string") {
+          detail = body.message;
+        }
       } catch {
         /* ignore */
       }
@@ -120,6 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* ignore */
     }
+
     await clearTokens();
     setUser(null);
   }, []);
@@ -135,13 +151,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, isLoading, signIn, signOut, refreshUser]
   );
 
-  return (
-    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  if (!ctx) {
+    throw new Error("useAuth must be used within AuthProvider");
+  }
   return ctx;
 }

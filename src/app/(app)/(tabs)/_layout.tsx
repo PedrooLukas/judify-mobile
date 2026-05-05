@@ -19,8 +19,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="home"
         options={{
-          title: "Início",
-          tabBarLabel: "Início",
+          title: "Inicio",
+          tabBarLabel: "Inicio",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home-outline" size={size} color={color} />
           ),

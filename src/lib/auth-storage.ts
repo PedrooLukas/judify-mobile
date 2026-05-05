@@ -1,37 +1,49 @@
-import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
-
-import { apiFetch } from "@/lib/api";
+import { Platform } from "react-native";
 
 const ACCESS_KEY = "judify_access_token";
 const REFRESH_KEY = "judify_refresh_token";
 
-/** SecureStore só aceita string; nunca passe undefined/null/objeto. */
+const isWeb = Platform.OS === "web";
+
+function hasSecureStore(): boolean {
+  return (
+    typeof SecureStore.getItemAsync === "function" &&
+    typeof SecureStore.setItemAsync === "function" &&
+    typeof SecureStore.deleteItemAsync === "function"
+  );
+}
+
+/** SecureStore only accepts strings. */
 function asTokenString(value: unknown, field: string): string {
   if (typeof value === "string" && value.length > 0) {
     return value;
   }
+
   if (value == null || value === "") {
     throw new Error(
-      `Resposta da API sem "${field}" (ou vazio). Confira se a base URL aponta para o Judify (/api/v1).`
+      `API response is missing "${field}". Confirm EXPO_PUBLIC_API_URL points to the Judify /api/v1 base.`
     );
   }
+
   throw new Error(
-    `O campo "${field}" precisa ser texto para o SecureStore. Tipo recebido: ${typeof value}.`
+    `The "${field}" field must be a string for SecureStore. Received: ${typeof value}.`
   );
 }
 
-/** Extrai tokens da resposta JSON (snake_case ou camelCase). */
+/** Extract tokens from snake_case or camelCase payloads. */
 export function parseAuthTokensPayload(raw: unknown): {
   access_token: string;
   refresh_token: string;
 } {
   if (!raw || typeof raw !== "object") {
-    throw new Error("Resposta de autenticação inválida (corpo vazio ou não é objeto).");
+    throw new Error("Invalid authentication response.");
   }
-  const o = raw as Record<string, unknown>;
-  const access = o.access_token ?? o.accessToken;
-  const refresh = o.refresh_token ?? o.refreshToken;
+
+  const payload = raw as Record<string, unknown>;
+  const access = payload.access_token ?? payload.accessToken;
+  const refresh = payload.refresh_token ?? payload.refreshToken;
+
   return {
     access_token: asTokenString(access, "access_token"),
     refresh_token: asTokenString(refresh, "refresh_token"),
@@ -39,100 +51,71 @@ export function parseAuthTokensPayload(raw: unknown): {
 }
 
 export async function getAccessToken(): Promise<string | null> {
+  if (isWeb && typeof localStorage !== "undefined") {
+    return localStorage.getItem(ACCESS_KEY);
+  }
   try {
-    return await SecureStore.getItemAsync(ACCESS_KEY);
+    if (hasSecureStore()) {
+      return await SecureStore.getItemAsync(ACCESS_KEY);
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 export async function getRefreshToken(): Promise<string | null> {
+  if (isWeb && typeof localStorage !== "undefined") {
+    return localStorage.getItem(REFRESH_KEY);
+  }
   try {
-    return await SecureStore.getItemAsync(REFRESH_KEY);
+    if (hasSecureStore()) {
+      return await SecureStore.getItemAsync(REFRESH_KEY);
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 export async function setTokens(access: string, refresh: string): Promise<void> {
-  const a = asTokenString(access, "access_token");
-  const r = asTokenString(refresh, "refresh_token");
-  await SecureStore.setItemAsync(ACCESS_KEY, a);
-  await SecureStore.setItemAsync(REFRESH_KEY, r);
+  const accessValue = asTokenString(access, "access_token");
+  const refreshValue = asTokenString(refresh, "refresh_token");
+
+  if (isWeb && typeof localStorage !== "undefined") {
+    localStorage.setItem(ACCESS_KEY, accessValue);
+    localStorage.setItem(REFRESH_KEY, refreshValue);
+    return;
+  }
+
+  if (hasSecureStore()) {
+    await SecureStore.setItemAsync(ACCESS_KEY, accessValue);
+    await SecureStore.setItemAsync(REFRESH_KEY, refreshValue);
+  }
 }
 
 export async function setAccessToken(access: string): Promise<void> {
-  await SecureStore.setItemAsync(ACCESS_KEY, asTokenString(access, "access_token"));
+  const accessValue = asTokenString(access, "access_token");
+
+  if (isWeb && typeof localStorage !== "undefined") {
+    localStorage.setItem(ACCESS_KEY, accessValue);
+    return;
+  }
+
+  if (hasSecureStore()) {
+    await SecureStore.setItemAsync(ACCESS_KEY, accessValue);
+  }
 }
 
 export async function clearTokens(): Promise<void> {
-  await SecureStore.deleteItemAsync(ACCESS_KEY);
-  await SecureStore.deleteItemAsync(REFRESH_KEY);
+  if (isWeb && typeof localStorage !== "undefined") {
+    localStorage.removeItem(ACCESS_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+    return;
+  }
+
+  if (hasSecureStore()) {
+    await SecureStore.deleteItemAsync(ACCESS_KEY);
+    await SecureStore.deleteItemAsync(REFRESH_KEY);
+  }
 }
-
-export const tokenCahe = {
-    getToken: async () => {
-        try {
-            const token = await SecureStore.getItemAsync("token");
-            return token || null;
-        } catch (error) {
-            console.error("Error getting token from cache:", error);
-            return null;
-        }
-    },
-    saveToken: async (key: string, value: string) => {
-        try {
-            await SecureStore.setItemAsync(key, value);
-        } catch (error) {
-            console.error("Error saving token to cache:", error);
-        }
-    },
-    clearToken: async () => {
-        try {
-            await SecureStore.deleteItemAsync("token");
-        } catch (error) {
-            console.error("Error clearing token from cache:", error);
-        }
-    },
-};
-
-export const googleOAuth = async (startOAuthFlow: any) => {
-    try {
-        const { createdSessionId, setActive, signUp } = await startOAuthFlow({
-            strategy: "oauth_google",
-            redirectUrl: Linking.createURL("/(root)/(tabs)/home"),
-        });
-        
-        if (createdSessionId) {
-            if (setActive) {
-                await setActive({ session: createdSessionId });
-
-                if (signUp.createdUserId) {
-                    await apiFetch("/(api)/user", {
-                        method: "POST",
-                        body: JSON.stringify({
-                            name: `${signUp.fistName} ${signUp.lastName}`,
-                        }),
-                    });
-                }
-                return {
-                    success: true,
-                    code: "success",
-                    message: "You have successfully signed in with Google!",
-                };
-            }
-        }
-        return {
-            success: false,
-            code: "error",
-            message: "An unknown error occurred during Google sign-in.",
-        };
-    } catch (error) {
-        console.log("Error during Google OAuth flow:", error);
-        return {
-            success: false,
-            code: "error",
-            message: "An error occurred during Google sign-in. Please try again.",
-        }
-    }
-};

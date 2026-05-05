@@ -1,6 +1,6 @@
-import { TouchableOpacityProps } from "react-native";
+import type { TouchableOpacityProps } from "react-native";
 
-declare interface ButtonProps extends TouchableOpacityProps {
+export interface ButtonProps extends TouchableOpacityProps {
   bgVariant?: "primary" | "secondary" | "success" | "outline" | "danger";
   textVariant?: "primary" | "secondary" | "success" | "outline" | "danger";
 }
